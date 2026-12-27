@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Lite HTML 5 - Audio Player Sample</title>
     <link rel="stylesheet" href="/css/liteaudio.css">
     <script src="/js/audioplayer.js"></script>
@@ -23,15 +24,19 @@
                     <label id="album"></label>
                   </div>
                   <div id="song-controls" class="audio-player-row center-vertically">
-                    <input id="play-pause-button" class="control-button" type="image" src="/images/icons/play.svg"/>
-                    <input id="previous-button" class="control-button" type="image" src="/images/icons/previous.svg"/>
-                    <input id="next-button" class="control-button" type="image" src="/images/icons/next.svg"/>
+                    <div class="audio-player-row">
+                      <input id="play-pause-button" alt="Play or pause" class="control-button" type="image" src="/images/icons/play.svg"/>
+                      <input id="previous-button" alt="Previous track" class="control-button" type="image" src="/images/icons/previous.svg"/>
+                      <input id="next-button" alt="Next track" class="control-button" type="image" src="/images/icons/next.svg"/>
+                    </div>
                     <label id="song-progress-text">0:00 / 0:00</label>
-                    <img id="volume-img">
-                    <input id="volume-control" type="range" min="0" max="100" step="1" value="30"/>
+                    <div class="audio-player-row">
+                      <input id="volume-img" type="image" alt="Mute or restore volume"/>
+                      <input id="volume-control" aria-label="Volume" type="range" min="0" max="100" step="1" value="30"/>
+                    </div>
                     <input id="loop-button" class="control-button hidden" type="image" src="/images/icons/loop.svg">
                   </div>
-                  <input id="song-progress-control" class="song-progress-control" type="range" min="0" max="0" step="1" value="0"/>
+                  <input id="song-progress-control" aria-label="Seek" class="song-progress-control" type="range" min="0" max="0" step="1" value="0"/>
                 </div>
               </div>
             </div>            
