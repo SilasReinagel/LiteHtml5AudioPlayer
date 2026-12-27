@@ -228,14 +228,34 @@ function Text(id) {
 function Range(id, onInput, onChange, onInputForMsBrowser) {
     this._element = document.getElementById(id);
     this._isMsBrowser = navigator.appName === 'Microsoft Internet Explorer' || (navigator.appName === "Netscape" && navigator.appVersion.indexOf('Edge') > -1) || (navigator.appName === "Netscape" && navigator.appVersion.indexOf('Trident') > -1);
+    let pendingInput = false;
+    let committedOnTouch;
     this._element.oninput = () => {
+        pendingInput = true;
+        committedOnTouch = undefined;
         //there is a bug with microsoft edge and internet explorer that can cause onchange event to not fire, therefore we have to do more work here
         if (this._isMsBrowser)
             onInputForMsBrowser();
         else
             onInput();
     };
-    this._element.onchange = onChange;
+    // A touch seek can end without change in WebKit. Other engines may
+    // deliver change before or after touchend, so commit the value once.
+    const finishTouch = () => {
+        if (!pendingInput)
+            return;
+        pendingInput = false;
+        committedOnTouch = this._element.value;
+        onChange();
+    };
+    this._element.addEventListener("touchend", finishTouch);
+    this._element.addEventListener("touchcancel", finishTouch);
+    this._element.onchange = () => {
+        pendingInput = false;
+        if (committedOnTouch !== this._element.value)
+            onChange();
+        committedOnTouch = undefined;
+    };
 
     this.getValue = () => this._element.value;
     this.setValue = (value) => this._element.value = value;

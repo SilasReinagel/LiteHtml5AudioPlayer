@@ -4,6 +4,7 @@
   transition: 0.2s;
   margin: 0.5em;
   padding: 1em 2em;
+  padding-inline: clamp(0.5em, 5%, 2em);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -11,6 +12,7 @@
   border-radius: 5px;
   box-shadow: $standard-shadow;
   overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 #play-pause-button {
@@ -34,6 +36,7 @@
 }
 
 #volume-control {
+  min-width: 0;
   margin: auto 0.4em;
   max-width: 100px;
 }
@@ -87,13 +90,34 @@
 }
 
 #song-controls {
+  // Wrap between the transport, time and volume groups, even in a narrow embed.
+  flex-wrap: wrap;
+  justify-content: center;
   margin: 0.4em 0.2em 0.4em 0.2em;
 }
 
+#song-controls > .audio-player-row {
+  max-width: 100%;
+  align-items: center;
+}
+
+#song-div .wrap > .audio-player-column {
+  min-width: 0;
+  flex-grow: 1;
+}
+
+#song-progress-control {
+  margin-left: 0;
+  margin-right: 0;
+}
+
 #song-img {
+  box-sizing: border-box;
+  max-width: 100%;
+  object-fit: contain;
   max-height: 160px;
   min-height: 160px;
-  min-width: 160px;
+  min-width: 0;
   width: auto;
   padding: 0 1.3em;
   margin: auto;
@@ -121,6 +145,7 @@
   border-bottom: 1px solid $light-color;
   margin-top: 0.5em;
   margin-bottom: 0.5em;
+  padding-inline-start: clamp(0px, calc(50% - 10em), 40px);
   list-style-type: none;
   counter-reset: none;
   display: flex;
@@ -168,5 +193,32 @@
     display: none !important;
     width: 0;
     height: 0;
+  }
+}
+
+#audio input[type]:focus-visible {
+  outline: 2px solid $control-color;
+  outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+  #song-controls input[type="image"],
+  #song-controls img {
+    box-sizing: border-box;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0.625rem;
+    margin: 0;
+  }
+
+  #audio input[type="range"] {
+    height: 2.75rem;
+    background: transparent;
+  }
+
+  #audio #playlist li {
+    min-height: 2.75rem;
+    display: flex;
+    align-items: center;
   }
 }
