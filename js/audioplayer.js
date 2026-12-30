@@ -1,17 +1,48 @@
-function AudioSettings({ volume, isLooping }) {
-    console.log({ volume, isLooping });
-    this.volume = volume || 50;
-    this.isLooping = isLooping || false;
-    this.setVolume = (volume) => {
-        this.volume = volume;
-        this.onVolumeChange(volume);
-    }
-    this.onVolumeChange = (volume) => {};
-};
+function AudioSettings({ volume, isLooping } = {}) {
+    // localStorage already isolates origins. Ignore query strings and fragments.
+    const prefix = "lite-audio:" + window.location.pathname + ":";
+    const read = (name) => {
+        try {
+            return JSON.parse(window.localStorage.getItem(prefix + name));
+        } catch (error) {
+            return null;
+        }
+    };
+    const save = (name, value) => {
+        try {
+            window.localStorage.setItem(prefix + name, JSON.stringify(value));
+        } catch (error) {
+            // A blocked or full store should not prevent in-memory changes.
+        }
+    };
+    const validVolume = (level) => Number.isInteger(level) && level >= 0 && level <= 100;
+    const initial = validVolume(volume) ? volume : 50;
+    const saved = read("volume");
+    const loop = read("loop");
+    this.volume = saved && validVolume(saved.level) ? saved.level : initial;
+    this.unmuteVolume = saved && validVolume(saved.resume) && saved.resume > 0
+        ? saved.resume : initial || 50;
+    this.isLooping = typeof loop === "boolean" ? loop : isLooping === true;
+
+    this.onVolumeChange = () => {};
+    this.setVolume = (level) => {
+        if (!validVolume(level) || this.volume === level)
+            return;
+        if (this.volume > 0 && level === 0)
+            this.unmuteVolume = this.volume;
+        this.volume = level;
+        this.onVolumeChange(level);
+        save("volume", { level, resume: this.unmuteVolume });
+    };
+    this.setLooping = (enabled) => {
+        this.isLooping = enabled;
+        save("loop", enabled);
+    };
+}
 
 function AudioPlayer(settings, songs) {
     this._settings = settings || new AudioSettings({ volume: 80, isLooping: false });
-    this._audio = new Audio("audio-player", settings);
+    this._audio = new Audio("audio-player", this._settings);
     this._songImg = new Image("song-img");
     this._artist = new Text("artist");
     this._name = new Text("song-name");
@@ -27,7 +58,7 @@ function AudioPlayer(settings, songs) {
         this._artist.setText(song.artist);
         this._name.setText(song.name);
         this._album.setText(song.album);
-    });
+    }, this._settings);
     document.getElementById('audio').classList.remove('hidden');
 }
 
@@ -137,24 +168,23 @@ function ImageButton(id, onclick) {
 
     this.setImg = (src) => this._element.src = src;
     this.setEnabled = (isEnabled) => this._element.disabled = !isEnabled;
+    this.setPressed = (pressed) => {
+        this._element.setAttribute("aria-pressed", String(pressed));
+        this._element.style.opacity = pressed ? "1" : "0.5";
+    };
 }
 
 function VolumeControl(settings) {
     this._img = new ImageButton("volume-img", () => {
-        let newToggleVolume = parseInt(this._control.getValue());
-        this._control.setValue(this._toggleVolume);
+        this._control.setValue(settings.volume === 0 ? settings.unmuteVolume : 0);
         this._updateVolume();
-        this._toggleVolume = newToggleVolume;
     });
     this._control = new Range("volume-control", () => this._updateVolume(), () => this._updateVolume(), () => this._updateVolume());
     this._control.setValue(settings.volume);
-    this._toggleVolume = 0;
 
     this._updateVolume = () => {
         const volume = parseInt(this._control.getValue());
         this._updateVolumeImage();
-        if (volume > 0 && this._toggleVolume > 0)
-            this._toggleVolume = 0;
         settings.setVolume(volume);
     };
 
@@ -242,15 +272,14 @@ function Range(id, onInput, onChange, onInputForMsBrowser) {
     this.setMax = (max) => this._element.max = max;
 }
 
-function Playlist(songs, audio, onSongChange) {
+function Playlist(songs, audio, onSongChange, settings = new AudioSettings()) {
     audio.addOnEndedListener(() => {
         if (this._songIndex !== songs.length - 1)
             this._changeSong(this._songIndex + 1);
-        else if (this._isLooping)
+        else if (settings.isLooping)
             this._changeSong(0);
     });
     this._songIndex = -1;
-    this._isLooping = false;
     this._playlist = new List("playlist");
     this._playlist.setItems(songs.map((song, index) => {
         let item = document.getElementById("sample-item").cloneNode(true);
@@ -261,10 +290,14 @@ function Playlist(songs, audio, onSongChange) {
         songName.removeAttribute("id");
         return item;
     }));
+    this._updateControls = () => {
+        this._loop.setPressed(settings.isLooping);
+        this._previous.setEnabled(this._songIndex > 0 || settings.isLooping);
+        this._next.setEnabled(this._songIndex < songs.length - 1 || settings.isLooping);
+    };
     this._loop = new ImageButton("loop-button", () => {
-        this._isLooping = !this._isLooping;
-        this._previous.setEnabled(true);
-        this._next.setEnabled(true);
+        settings.setLooping(!settings.isLooping);
+        this._updateControls();
     });
     this._previous = new ImageButton("previous-button", () => this._changeSong(this._songIndex === 0 ? songs.length - 1 : this._songIndex - 1));
     this._next = new ImageButton("next-button", () => this._changeSong(this._songIndex === songs.length - 1 ? 0 : this._songIndex + 1));
@@ -278,10 +311,9 @@ function Playlist(songs, audio, onSongChange) {
         if (songIndex === this._songIndex)
             return;
         onSongChange(songs[songIndex]);
-        this._previous.setEnabled(songIndex !== 0 || this._isLooping);
-        this._next.setEnabled(songIndex !== songs.length - 1 || this._isLooping);
-        audio.setAudioSources(songs[songIndex].sources);
         this._songIndex = songIndex;
+        this._updateControls();
+        audio.setAudioSources(songs[songIndex].sources);
     };
 
     this.selectSong(0);
